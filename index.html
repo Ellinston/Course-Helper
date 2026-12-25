@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>选课助手</title>
+<style>
+  /* ============================================================
+   * 全局变量与基础样式
+   * ============================================================ */
+  :root {
+    --bg: #f5f6f8;
+    --panel: #ffffff;
+    --border: #e6e8eb;
+    --text: #1f2328;
+    --text-sub: #6b7280;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --sidebar-w: 340px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header.app-header {
+    height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 24px;
+    background: linear-gradient(90deg, #2563eb, #4f46e5);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  header.app-header .logo {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    background: rgba(255,255,255,.2);
+    display: grid; place-items: center;
+    font-size: 18px;
+  }
+  header.app-header h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: .5px; }
+  header.app-header .sub { font-size: 12px; opacity: .85; margin-left: 4px; }
+
+  .layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 18px;
+    max-width: 100%;
+  }
+
+  /* ============================================================
+   * 左侧边栏
+   * ============================================================ */
+  .sidebar {
+    width: var(--sidebar-w);
+    flex: 0 0 var(--sidebar-w);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 16px;
+  }
+  .card h2 {
+    font-size: 14px;
+    margin: 0 0 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+  }
+  .card h2 .ic { font-size: 15px; }
+
+  label.field { display: block; margin-bottom: 10px; }
+  label.field span.lbl { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 4px; }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: inherit;
+    background: #fbfbfc;
+    color: var(--text);
+    transition: border-color .18s, box-shadow .18s, background .18s;
+    outline: none;
+  }
+  input[type="text"]:focus, textarea:focus, select:focus {
+    border-color: var(--primary);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.12);
+  }
+  textarea { resize: vertical; min-height: 120px; line-height: 1.5; }
+
+  .btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform .12s, box-shadow .18s, background .18s, border-color .18s;
+    user-select: none;
+  }
+  .btn:hover { box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.primary:hover { background: var(--primary-hover); }
+  .btn.block { width: 100%; }
+  .btn.danger { color: #dc2626; }
+  .btn.danger:hover { background: #fef2f2; border-color: #fecaca; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-row .btn { flex: 1; }
+
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    transform: scale(0);
+    background: rgba(255,255,255,.5);
+    animation: ripple .55s linear;
+    pointer-events: none;
+  }
+  .btn:not(.primary) .ripple { background: rgba(37,99,235,.25); }
+  @keyframes ripple { to { transform: scale(3.2); opacity: 0; } }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    text-align: center;
+  }
+  .stat-box .num { font-size: 20px; font-weight: 700; color: var(--primary); }
+  .stat-box .lbl { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+  .cat-stats { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .cat-chip {
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--border);
+    background: #fff;
+  }
+  .cat-chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  .course-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; padding-right: 2px; }
+  .course-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    border-radius: var(--radius-sm);
+    background: #fff;
+    transition: transform .12s, box-shadow .18s;
+    animation: fadeIn .3s ease;
+  }
+  .course-item:hover { transform: translateX(2px); box-shadow: var(--shadow-sm); }
+  .course-item.removing { animation: shrinkOut .3s ease forwards; }
+  .course-item .info { flex: 1; min-width: 0; }
+  .course-item .nm { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .course-item .meta { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+  .course-item .actions { display: flex; gap: 2px; flex-shrink: 0; }
+  .course-item .edit-btn {
+    border: none; background: transparent; cursor: pointer;
+    color: var(--primary); font-size: 15px; padding: 4px 6px; border-radius: 6px;
+    transition: background .15s; line-height: 1;
+  }
+  .course-item .edit-btn:hover { background: #eff6ff; }
+  .course-item .del {
+    border: none; background: transparent; cursor: pointer;
+    color: #dc2626; font-size: 16px; padding: 4px 6px; border-radius: 6px;
+    transition: background .15s;
+  }
+  .course-item .del:hover { background: #fef2f2; }
+  .empty-hint { color: var(--text-sub); font-size: 12px; text-align: center; padding: 16px 0; }
+
+  /* ============================================================
+   * 右侧课表
+   * ============================================================ */
+  .main { flex: 1; min-width: 0; }
+  .timetable-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+
+  .timetable-scroll { overflow-x: auto; }
+
+  .timetable {
+    display: grid;
+    grid-template-columns: 62px repeat(7, minmax(120px, 1fr));
+    grid-template-rows: 42px repeat(12, minmax(58px, 1fr));
+    gap: 6px;
+    min-width: 900px;
+  }
+
+  .tt-head {
+    display: grid; place-items: center;
+    font-weight: 600; font-size: 13px;
+    background: #f8fafc;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+  }
+  .tt-corner { background: transparent; }
+  .tt-period {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--text-sub);
+    background: #f8fafc;
+    border-radius: var(--radius-sm);
+  }
+  .tt-period .p-num { font-size: 13px; font-weight: 600; color: var(--text); }
+  .tt-period .p-time { font-size: 10px; color: var(--text-sub); }
+  .tt-cell-bg {
+    background: #fcfcfd;
+    border: 1px dashed #eef0f2;
+    border-radius: var(--radius-sm);
+  }
+
+  .tt-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 3px;
+    z-index: 2;
+    min-height: 0;
+  }
+
+  .course-block {
+    flex: 1 1 0;
+    min-height: 0;
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: #fff;
+    overflow: hidden;
+    cursor: pointer;
+    animation: fadeIn .35s ease;
+    transition: transform .14s, box-shadow .18s, filter .18s;
+    box-shadow: var(--shadow-sm);
+  }
+  .course-block:hover { transform: scale(1.035); box-shadow: var(--shadow); filter: brightness(1.03); z-index: 5; }
+  .course-block .cb-name {
+    font-weight: 700; font-size: 13px; line-height: 1.2;
+    word-break: break-all; overflow-wrap: anywhere;
+  }
+  .course-block .cb-cat {
+    font-size: 10px; opacity: .92; margin-top: 3px;
+    background: rgba(255,255,255,.22);
+    padding: 1px 6px; border-radius: 10px;
+    word-break: break-all;
+  }
+
+  /* 普通槽位密集模式 */
+  .tt-slot.dense .cb-name { font-size: 11px; }
+  .tt-slot.dense .cb-cat { font-size: 9px; }
+  .tt-slot.dense-2 .cb-name { font-size: 10px; }
+  .tt-slot.dense-2 .cb-cat { display: none; }
+
+  /* 集群分列槽位 */
+  .tt-slot.cluster {
+    display: grid;
+    gap: 3px;
+    padding: 2px;
+    flex-direction: initial;
+  }
+  .tt-slot.cluster .course-block {
+    flex: none;
+    min-height: 0;
+    min-width: 0;
+  }
+  /* 冲突课程加微弱边框标识 */
+  .tt-slot.cluster.cols-2 .course-block { outline: 1px dashed rgba(255,255,255,.5); outline-offset: -2px; }
+  .tt-slot.cluster.cols-3 .course-block { outline: 1px dashed rgba(255,255,255,.4); outline-offset: -2px; }
+  .tt-slot.cluster.cols-3 .cb-name { font-size: 10px; }
+  .tt-slot.cluster.cols-3 .cb-cat { font-size: 8px; }
+  .tt-slot.cluster.cols-4 .cb-name { font-size: 9px; }
+  .tt-slot.cluster.cols-4 .cb-cat { display: none; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes shrinkOut { to { opacity: 0; transform: scale(.8); height: 0; margin: 0; padding: 0; border-width: 0; } }
+
+  #toast-wrap {
+    position: fixed; right: 20px; bottom: 20px;
+    display: flex; flex-direction: column; gap: 10px; z-index: 999;
+  }
+  .toast {
+    background: #1f2328; color: #fff;
+    padding: 11px 16px; border-radius: 10px;
+    font-size: 13px; box-shadow: var(--shadow);
+    animation: toastIn .3s ease;
+    max-width: 320px;
+  }
+  .toast.ok { background: #16a34a; }
+  .toast.err { background: #dc2626; }
+  .toast.info { background: #2563eb; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+
+  #json-file { display: none; }
+
+  /* 编辑模式取消按钮 */
+  #btn-cancel-edit { display: none; margin-top: 6px; }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 8px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; flex: none; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="app-header">
+    <div class="logo">📚</div>
+    <h1>选课助手</h1>
+    <span class="sub">可视化课表 · 方便比较选课方案</span>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+
+      <!-- 添加/编辑课程 -->
+      <section class="card">
+        <h2><span class="ic" id="add-form-icon">➕</span><span id="add-form-title">添加课程</span></h2>
+        <label class="field">
+          <span class="lbl">课程名称</span>
+          <input type="text" id="in-name" placeholder="例如：机器学习" />
+        </label>
+        <label class="field">
+          <span class="lbl">课程类别</span>
+          <input type="text" id="in-cat" placeholder="例如：专业课" list="cat-suggest" />
+          <datalist id="cat-suggest">
+            <option value="专业课"></option>
+            <option value="数学课"></option>
+            <option value="英语"></option>
+            <option value="体育"></option>
+            <option value="通识"></option>
+            <option value="实验"></option>
+            <option value="任选"></option>
+          </datalist>
+        </label>
+        <label class="field">
+          <span class="lbl">课程时间</span>
+          <input type="text" id="in-time" placeholder="例如：周三7-8 / 星期三 第7-8节" />
+        </label>
+        <button class="btn primary block" id="btn-add">添加课程</button>
+        <button class="btn block" id="btn-cancel-edit">取消编辑</button>
+      </section>
+
+      <!-- 批量导入 -->
+      <section class="card">
+        <h2><span class="ic">📥</span>批量导入</h2>
+        <textarea id="in-batch" placeholder="支持多种格式，例如：&#10;机器学习 专业课 周三7-8&#10;数据库（专业课）&#10;周四3-4&#10;课程：英语 类别：英语 时间：周一1-2"></textarea>
+        <div style="margin-top:10px">
+          <button class="btn primary block" id="btn-batch">一键解析并导入</button>
+        </div>
+      </section>
+
+      <!-- 统计 -->
+      <section class="card">
+        <h2><span class="ic">📊</span>课程统计</h2>
+        <div class="stat-grid">
+          <div class="stat-box"><div class="num" id="stat-total">0</div><div class="lbl">总课程数</div></div>
+          <div class="stat-box"><div class="num" id="stat-periods">0</div><div class="lbl">每周总节数</div></div>
+        </div>
+        <div class="cat-stats" id="stat-cats"></div>
+      </section>
+
+      <!-- 数据管理 -->
+      <section class="card">
+        <h2><span class="ic">💾</span>数据管理</h2>
+        <div class="btn-row">
+          <button class="btn" id="btn-export">导出JSON</button>
+          <button class="btn" id="btn-import">导入JSON</button>
+        </div>
+        <div style="margin-top:8px">
+          <button class="btn danger block" id="btn-clear">清空课程</button>
+        </div>
+        <input type="file" id="json-file" accept=".json,application/json" />
+      </section>
+
+      <!-- 已有课程 -->
+      <section class="card">
+        <h2><span class="ic">📋</span>已有课程</h2>
+        <label class="field">
+          <input type="text" id="in-search" placeholder="🔍 搜索课程名称 / 类别" />
+        </label>
+        <div class="course-list" id="course-list"></div>
+      </section>
+    </aside>
+
+    <main class="main">
+      <div class="timetable-card">
+        <div class="timetable-scroll">
+          <div class="timetable" id="timetable"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast-wrap"></div>
+
+<script>
+/* ================================================================
+ * 选课助手 —— 纯原生 JS 实现
+ * 课程数据结构：{ id, name, category, day, start, end }
+ *   day   : 1-7 (周一~周日)
+ *   start : 节次起始
+ *   end   : 节次结束
+ * ================================================================ */
+(function () {
+  "use strict";
+
+  /* 常量 */
+  var STORAGE_KEY = "course_helper_public_demo_v1";
+  var DAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+  var PERIODS = 12;
+  var PERIOD_TIME = {
+    1: "8:00",  2: "9:00",  3: "10:10", 4: "11:10",
+    5: "14:00", 6: "15:00", 7: "16:10", 8: "17:00",
+    9: "18:30", 10: "19:30", 11: "20:30", 12: "21:30"
+  };
+
+  /* --------------------------------------------------------------
+   * Toast：轻量提示
+   * -------------------------------------------------------------- */
+  var Toast = {
+    show: function (msg, type) {
+      var wrap = document.getElementById("toast-wrap");
+      var el = document.createElement("div");
+      el.className = "toast " + (type || "info");
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(function () {
+        el.style.transition = "opacity .3s, transform .3s";
+        el.style.opacity = "0";
+        el.style.transform = "translateX(40px)";
+        setTimeout(function () { el.remove(); }, 300);
+      }, 2600);
+    },
+    ok:  function (m) { this.show(m, "ok"); },
+    err: function (m) { this.show(m, "err"); },
+    info:function (m) { this.show(m, "info"); }
+  };
+
+  /* --------------------------------------------------------------
+   * Store：localStorage 读写
+   * -------------------------------------------------------------- */
+  var Store = {
+    load: function () {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        var arr = JSON.parse(raw);
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        console.warn("读取本地数据失败", e);
+        return [];
+      }
+    },
+    save: function (courses) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
+      } catch (e) {
+        Toast.err("本地保存失败：" + e.message);
+      }
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * TimeParser：解析课程时间字符串
+   * -------------------------------------------------------------- */
+  var TimeParser = {
+    cnNumMap: { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "日": 7, "天": 7, "七": 7, "八": 8, "九": 9, "十": 10 },
+
+    parseDay: function (str) {
+      var mNum = str.match(/(?:星期|周|礼拜)\s*([1-7])/);
+      if (mNum) return parseInt(mNum[1], 10);
+      var mCn = str.match(/(?:星期|周|礼拜)\s*([一二三四五六日天])/);
+      if (mCn) {
+        var d = this.cnNumMap[mCn[1]];
+        return d || null;
+      }
+      return null;
+    },
+
+    parse: function (raw) {
+      if (!raw) return null;
+      var str = String(raw).trim();
+      var day = this.parseDay(str);
+      if (!day) return null;
+
+      var mRange = str.match(/第?\s*(\d{1,2})\s*[-~到至]\s*(\d{1,2})\s*节?/);
+      if (mRange) {
+        var s = parseInt(mRange[1], 10), e = parseInt(mRange[2], 10);
+        if (s > e) { var t = s; s = e; e = t; }
+        if (!this.validPeriod(s) || !this.validPeriod(e)) return null;
+        return { day: day, start: s, end: e };
+      }
+
+      var mSingle = str.match(/第?\s*(\d{1,2})\s*节/) || str.match(/(?:星期|周|礼拜)\s*[1-7一二三四五六日天]\s*(\d{1,2})\s*$/);
+      if (mSingle) {
+        var p = parseInt(mSingle[1], 10);
+        if (!this.validPeriod(p)) return null;
+        return { day: day, start: p, end: p };
+      }
+
+      return null;
+    },
+
+    validPeriod: function (n) { return n >= 1 && n <= PERIODS; },
+
+    dayLabel: function (day) { return DAYS[day - 1] || "?"; },
+
+    format: function (c) {
+      var span = c.start === c.end ? c.start : (c.start + "-" + c.end);
+      return this.dayLabel(c.day) + span + "节";
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * ColorMap：类别 → 颜色
+   * -------------------------------------------------------------- */
+  var ColorMap = {
+    rules: [
+      { key: ["专业"], color: "#3b82f6" },
+      { key: ["数学", "高数", "微积分", "线代", "概率"], color: "#eab308" },
+      { key: ["英语", "外语", "日语"], color: "#06b6d4" },
+      { key: ["体育", "运动"], color: "#f97316" },
+      { key: ["通识", "公共"], color: "#22c55e" },
+      { key: ["实验", "实践"], color: "#8b5cf6" },
+      { key: ["任选", "选修"], color: "#ec4899" }
+    ],
+    defaultColor: "#6b7280",
+    cache: {},
+    palette: ["#0ea5e9", "#14b8a6", "#f43f5e", "#a855f7", "#84cc16", "#f59e0b", "#10b981", "#6366f1"],
+    paletteIdx: 0,
+
+    get: function (category) {
+      var cat = (category || "").trim();
+      if (!cat) return this.defaultColor;
+      if (this.cache[cat]) return this.cache[cat];
+      for (var i = 0; i < this.rules.length; i++) {
+        var r = this.rules[i];
+        for (var j = 0; j < r.key.length; j++) {
+          if (cat.indexOf(r.key[j]) !== -1) {
+            this.cache[cat] = r.color;
+            return r.color;
+          }
+        }
+      }
+      var c = this.palette[this.paletteIdx % this.palette.length];
+      this.paletteIdx++;
+      this.cache[cat] = c;
+      return c;
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * BatchParser：批量文本解析
+   * -------------------------------------------------------------- */
+  var BatchParser = {
+    parse: function (text) {
+      var list = [], errors = [];
+      if (!text || !text.trim()) return { list: list, errors: errors };
+
+      var blocks = text.replace(/\r\n/g, "\n").split(/\n\s*\n/);
+
+      blocks.forEach(function (block, bi) {
+        var lines = block.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+        if (lines.length === 0) return;
+
+        var parsedOne = BatchParser.parseBlock(lines);
+        if (parsedOne) {
+          list.push(parsedOne);
+          return;
+        }
+        var anyLineOk = false;
+        lines.forEach(function (line) {
+          var c = BatchParser.parseSingleLine(line);
+          if (c) { list.push(c); anyLineOk = true; }
+        });
+        if (!anyLineOk) {
+          errors.push("第 " + (bi + 1) + " 段无法识别：" + lines.join(" / "));
+        }
+      });
+
+      return { list: list, errors: errors };
+    },
+
+    parseBlock: function (lines) {
+      var kv = this.parseKeyValue(lines.join("\n"));
+      if (kv) return kv;
+
+      if (lines.length === 3 && TimeParser.parse(lines[2])) {
+        var t3 = TimeParser.parse(lines[2]);
+        return this.build(lines[0], lines[1], t3);
+      }
+
+      if (lines.length === 2) {
+        var nc = this.splitNameCat(lines[0]);
+        var t2 = TimeParser.parse(lines[1]);
+        if (t2 && nc) return this.build(nc.name, nc.cat, t2);
+      }
+
+      if (lines.length === 2 && TimeParser.parse(lines[1])) {
+        return this.build(lines[0], "", TimeParser.parse(lines[1]));
+      }
+
+      return null;
+    },
+
+    parseSingleLine: function (line) {
+      if (!line) return null;
+
+      var kv = this.parseKeyValue(line);
+      if (kv) return kv;
+
+      var timeMatch = line.match(/(?:星期|周|礼拜)\s*[1-7一二三四五六日天][^，,；;]*?(?:\d{1,2}\s*[-~到至]\s*\d{1,2}|第?\s*\d{1,2}\s*节)/);
+      if (!timeMatch) {
+        timeMatch = line.match(/(?:星期|周|礼拜)\s*[1-7一二三四五六日天]\s*\d{1,2}(?:\s*[-~到至]\s*\d{1,2})?节?/);
+      }
+      if (!timeMatch) return null;
+
+      var timeStr = timeMatch[0];
+      var t = TimeParser.parse(timeStr);
+      if (!t) return null;
+
+      var rest = line.replace(timeStr, "").trim();
+      var nc = this.splitNameCat(rest);
+      if (!nc || !nc.name) return null;
+      return this.build(nc.name, nc.cat, t);
+    },
+
+    parseKeyValue: function (text) {
+      var name = (text.match(/(?:课程名?|名称)\s*[:：]\s*([^\n，,；;]+)/) || [])[1];
+      var cat  = (text.match(/(?:类别|分类|类型)\s*[:：]\s*([^\n，,；;]+)/) || [])[1];
+      var time = (text.match(/(?:时间|上课时间)\s*[:：]\s*([^\n，,；;]+)/) || [])[1];
+      if (!name || !time) return null;
+      var t = TimeParser.parse(time.trim());
+      if (!t) return null;
+      return this.build(name.trim(), (cat || "").trim(), t);
+    },
+
+    splitNameCat: function (str) {
+      if (!str) return null;
+      str = str.trim();
+      var mBracket = str.match(/^(.+?)[（(]\s*(.+?)\s*[)）]\s*$/);
+      if (mBracket) return { name: mBracket[1].trim(), cat: mBracket[2].trim() };
+      var parts = str.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) {
+        var cat = parts.pop();
+        return { name: parts.join(" ").trim(), cat: cat.trim() };
+      }
+      return { name: str, cat: "" };
+    },
+
+    build: function (name, cat, t) {
+      name = (name || "").trim();
+      if (!name) return null;
+      return {
+        name: name,
+        category: (cat || "").trim() || "其它",
+        day: t.day, start: t.start, end: t.end
+      };
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * CourseManager：课程数据管理
+   * -------------------------------------------------------------- */
+  var CourseManager = {
+    courses: [],
+
+    init: function () {
+      this.courses = Store.load();
+    },
+
+    genId: function () {
+      return "c_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+    },
+
+    add: function (data) {
+      var course = {
+        id: this.genId(),
+        name: data.name,
+        category: data.category || "其它",
+        day: data.day,
+        start: data.start,
+        end: data.end
+      };
+      this.courses.push(course);
+      this.persist();
+      return course;
+    },
+
+    addMany: function (arr) {
+      var self = this;
+      arr.forEach(function (d) {
+        self.courses.push({
+          id: self.genId(),
+          name: d.name,
+          category: d.category || "其它",
+          day: d.day, start: d.start, end: d.end
+        });
+      });
+      this.persist();
+    },
+
+    update: function (id, data) {
+      for (var i = 0; i < this.courses.length; i++) {
+        if (this.courses[i].id === id) {
+          this.courses[i].name = data.name;
+          this.courses[i].category = data.category || "其它";
+          this.courses[i].day = data.day;
+          this.courses[i].start = data.start;
+          this.courses[i].end = data.end;
+          break;
+        }
+      }
+      this.persist();
+    },
+
+    remove: function (id) {
+      this.courses = this.courses.filter(function (c) { return c.id !== id; });
+      this.persist();
+    },
+
+    clear: function () {
+      this.courses = [];
+      this.persist();
+    },
+
+    replaceAll: function (arr) {
+      this.courses = arr;
+      this.persist();
+    },
+
+    persist: function () { Store.save(this.courses); },
+
+    stats: function () {
+      var total = this.courses.length;
+      var periods = 0;
+      var byCat = {};
+      this.courses.forEach(function (c) {
+        periods += (c.end - c.start + 1);
+        byCat[c.category] = (byCat[c.category] || 0) + 1;
+      });
+      return { total: total, periods: periods, byCat: byCat };
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * OverlapUtils：时间重叠检测与分列算法
+   * -------------------------------------------------------------- */
+  var OverlapUtils = {
+    doOverlap: function (a, b) {
+      return !(a.end < b.start || b.end < a.start);
+    },
+
+    findClusters: function (courses) {
+      var n = courses.length;
+      if (n <= 1) return [courses.slice()];
+
+      var visited = [];
+      for (var vi = 0; vi < n; vi++) { visited[vi] = false; }
+
+      var clusters = [];
+      for (var i = 0; i < n; i++) {
+        if (visited[i]) continue;
+        var cluster = [];
+        var queue = [i];
+        visited[i] = true;
+        while (queue.length > 0) {
+          var idx = queue.shift();
+          cluster.push(courses[idx]);
+          for (var j = 0; j < n; j++) {
+            if (visited[j]) continue;
+            for (var k = 0; k < cluster.length; k++) {
+              if (OverlapUtils.doOverlap(cluster[k], courses[j])) {
+                visited[j] = true;
+                queue.push(j);
+                break;
+              }
+            }
+          }
+        }
+        clusters.push(cluster);
+      }
+      return clusters;
+    },
+
+    assignTracks: function (courses) {
+      var sorted = courses.slice().sort(function (a, b) {
+        if (a.start !== b.start) return a.start - b.start;
+        return b.end - a.end;
+      });
+      var tracks = [];
+      sorted.forEach(function (c) {
+        var placed = false;
+        for (var i = 0; i < tracks.length; i++) {
+          var last = tracks[i][tracks[i].length - 1];
+          if (last.end < c.start) {
+            tracks[i].push(c);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          tracks.push([c]);
+        }
+      });
+      return tracks;
+    },
+
+  };
+
+  /* --------------------------------------------------------------
+   * Renderer：渲染课表 + 课程列表 + 统计
+   * -------------------------------------------------------------- */
+  var Renderer = {
+    filterKeyword: "",
+    editingId: null,
+
+    renderAll: function () {
+      this.renderTimetable();
+      this.renderList();
+      this.renderStats();
+    },
+
+    renderTimetable: function () {
+      var tt = document.getElementById("timetable");
+      tt.innerHTML = "";
+
+      var corner = document.createElement("div");
+      corner.className = "tt-head tt-corner";
+      tt.appendChild(corner);
+
+      DAYS.forEach(function (d) {
+        var h = document.createElement("div");
+        h.className = "tt-head";
+        h.textContent = d;
+        tt.appendChild(h);
+      });
+
+      for (var p = 1; p <= PERIODS; p++) {
+        var pl = document.createElement("div");
+        pl.className = "tt-period";
+        var pNum = document.createElement("div");
+        pNum.className = "p-num";
+        pNum.textContent = p;
+        var pTime = document.createElement("div");
+        pTime.className = "p-time";
+        pTime.textContent = PERIOD_TIME[p] || "";
+        pl.appendChild(pNum);
+        pl.appendChild(pTime);
+        pl.style.gridColumn = "1";
+        pl.style.gridRow = (p + 1).toString();
+        tt.appendChild(pl);
+
+        for (var d = 1; d <= 7; d++) {
+          var bg = document.createElement("div");
+          bg.className = "tt-cell-bg";
+          bg.style.gridColumn = (d + 1).toString();
+          bg.style.gridRow = (p + 1).toString();
+          tt.appendChild(bg);
+        }
+      }
+
+      for (var day = 1; day <= 7; day++) {
+        var dayCourses = CourseManager.courses.filter(function (c) { return c.day === day; });
+        if (dayCourses.length === 0) continue;
+
+        // 先检测当天是否有时间重叠
+        var sorted = dayCourses.slice().sort(function (a, b) { return a.start - b.start; });
+        var hasOverlap = false;
+        for (var ci = 0; ci < sorted.length - 1; ci++) {
+          if (OverlapUtils.doOverlap(sorted[ci], sorted[ci + 1])) {
+            hasOverlap = true;
+            break;
+          }
+        }
+
+        if (!hasOverlap) {
+          // 无重叠：精确时间段分组堆叠
+          var seg = {};
+          dayCourses.forEach(function (c) {
+            var k = c.start + "|" + c.end;
+            if (!seg[k]) seg[k] = [];
+            seg[k].push(c);
+          });
+          for (var key in seg) {
+            if (!seg.hasOwnProperty(key)) continue;
+            var courses = seg[key];
+            var f = courses[0];
+            var slot = document.createElement("div");
+            slot.className = "tt-slot";
+            if (courses.length >= 4) slot.className += " dense-2";
+            else if (courses.length >= 2) slot.className += " dense";
+            slot.style.gridColumn = (day + 1).toString();
+            slot.style.gridRow = (f.start + 1) + " / " + (f.end + 2);
+            courses.forEach(function (c) {
+              slot.appendChild(buildCourseBlock(c));
+            });
+            tt.appendChild(slot);
+          }
+        } else {
+          // 有重叠 → 集群分列（每门课独立 track）
+          var clusters = OverlapUtils.findClusters(dayCourses);
+          var col = (day + 1).toString();
+
+          clusters.forEach(function (cluster) {
+            if (cluster.length === 1) {
+              var c = cluster[0];
+              var slot = document.createElement("div");
+              slot.className = "tt-slot";
+              slot.style.gridColumn = col;
+              slot.style.gridRow = (c.start + 1) + " / " + (c.end + 2);
+              slot.appendChild(buildCourseBlock(c));
+              tt.appendChild(slot);
+            } else {
+              var minS = Infinity, maxE = -Infinity;
+              for (var ci2 = 0; ci2 < cluster.length; ci2++) {
+                if (cluster[ci2].start < minS) minS = cluster[ci2].start;
+                if (cluster[ci2].end > maxE) maxE = cluster[ci2].end;
+              }
+
+              var tracks = OverlapUtils.assignTracks(cluster);
+              var nTracks = tracks.length;
+
+              var slot = document.createElement("div");
+              slot.className = "tt-slot cluster";
+              if (nTracks >= 3) slot.className += " cols-3";
+              if (nTracks >= 4) slot.className += " cols-4";
+              slot.style.gridColumn = col;
+              slot.style.gridRow = (minS + 1) + " / " + (maxE + 2);
+              slot.style.gridTemplateColumns = "repeat(" + nTracks + ", 1fr)";
+              slot.style.gridTemplateRows = "repeat(" + (maxE - minS + 1) + ", 1fr)";
+
+              for (var ti = 0; ti < tracks.length; ti++) {
+                var track = tracks[ti];
+                for (var tj = 0; tj < track.length; tj++) {
+                  var mc = track[tj];
+                  var block = buildCourseBlock(mc);
+                  block.style.gridColumn = (ti + 1).toString();
+                  block.style.gridRow = (mc.start - minS + 1) + " / " + (mc.end - minS + 2);
+                  slot.appendChild(block);
+                }
+              }
+
+              tt.appendChild(slot);
+            }
+          });
+        }
+      }
+
+      function buildCourseBlock(c) {
+        var block = document.createElement("div");
+        block.className = "course-block";
+        block.style.background = ColorMap.get(c.category);
+        block.title = c.name + " · " + c.category + " · " + TimeParser.format(c) + " （点击编辑）";
+        block.dataset.courseId = c.id;
+
+        var nm = document.createElement("div");
+        nm.className = "cb-name";
+        nm.textContent = c.name;
+        block.appendChild(nm);
+
+        var cat = document.createElement("div");
+        cat.className = "cb-cat";
+        cat.textContent = c.category;
+        block.appendChild(cat);
+
+        return block;
+      }
+    },
+
+    renderList: function () {
+      var box = document.getElementById("course-list");
+      box.innerHTML = "";
+      var kw = this.filterKeyword.trim().toLowerCase();
+
+      var list = CourseManager.courses.filter(function (c) {
+        if (!kw) return true;
+        return (c.name + " " + c.category).toLowerCase().indexOf(kw) !== -1;
+      });
+
+      if (list.length === 0) {
+        var hint = document.createElement("div");
+        hint.className = "empty-hint";
+        hint.textContent = kw ? "没有匹配的课程" : "暂无课程，请在上方添加";
+        box.appendChild(hint);
+        return;
+      }
+
+      var self = this;
+      list.forEach(function (c) {
+        var item = document.createElement("div");
+        item.className = "course-item";
+        item.style.borderLeftColor = ColorMap.get(c.category);
+
+        var info = document.createElement("div");
+        info.className = "info";
+        var nm = document.createElement("div");
+        nm.className = "nm";
+        nm.textContent = c.name;
+        var meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = c.category + " · " + TimeParser.format(c);
+        info.appendChild(nm);
+        info.appendChild(meta);
+
+        var actions = document.createElement("div");
+        actions.className = "actions";
+
+        var editBtn = document.createElement("button");
+        editBtn.className = "edit-btn";
+        editBtn.innerHTML = "✎";
+        editBtn.title = "编辑课程";
+        editBtn.addEventListener("click", function () {
+          UI.enterEditMode(c);
+        });
+
+        var delBtn = document.createElement("button");
+        delBtn.className = "del";
+        delBtn.innerHTML = "✕";
+        delBtn.title = "删除课程";
+        delBtn.addEventListener("click", function () {
+          item.classList.add("removing");
+          setTimeout(function () {
+            CourseManager.remove(c.id);
+            // 如果正在编辑被删除的课，退出编辑模式
+            if (self.editingId === c.id) {
+              UI.exitEditMode();
+            }
+            self.renderAll();
+          }, 280);
+        });
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+        item.appendChild(info);
+        item.appendChild(actions);
+        box.appendChild(item);
+      });
+    },
+
+    renderStats: function () {
+      var s = CourseManager.stats();
+      document.getElementById("stat-total").textContent = s.total;
+      document.getElementById("stat-periods").textContent = s.periods;
+
+      var wrap = document.getElementById("stat-cats");
+      wrap.innerHTML = "";
+      var cats = Object.keys(s.byCat).sort(function (a, b) { return s.byCat[b] - s.byCat[a]; });
+      if (cats.length === 0) {
+        wrap.innerHTML = '<span class="empty-hint" style="padding:4px 0">暂无分类统计</span>';
+        return;
+      }
+      cats.forEach(function (cat) {
+        var chip = document.createElement("span");
+        chip.className = "cat-chip";
+        var dot = document.createElement("span");
+        dot.className = "dot";
+        dot.style.background = ColorMap.get(cat);
+        chip.appendChild(dot);
+        chip.appendChild(document.createTextNode(cat + " " + s.byCat[cat]));
+        wrap.appendChild(chip);
+      });
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * IO：JSON 导入 / 导出 / 清空
+   * -------------------------------------------------------------- */
+  var IO = {
+    exportJSON: function () {
+      if (CourseManager.courses.length === 0) {
+        Toast.info("没有课程可导出");
+        return;
+      }
+      var data = JSON.stringify(CourseManager.courses, null, 2);
+      var blob = new Blob([data], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "选课方案_" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      Toast.ok("已导出 " + CourseManager.courses.length + " 门课程");
+    },
+
+    importJSON: function (file) {
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          var arr = JSON.parse(e.target.result);
+          if (!Array.isArray(arr)) throw new Error("JSON 根节点必须是数组");
+          var valid = [];
+          arr.forEach(function (c) {
+            if (c && c.name && c.day >= 1 && c.day <= 7 &&
+                TimeParser.validPeriod(c.start) && TimeParser.validPeriod(c.end)) {
+              valid.push({
+                id: c.id || CourseManager.genId(),
+                name: String(c.name),
+                category: c.category || "其它",
+                day: c.day, start: c.start, end: c.end
+              });
+            }
+          });
+          if (valid.length === 0) throw new Error("没有有效课程");
+          CourseManager.replaceAll(valid);
+          UI.exitEditMode();
+          Renderer.renderAll();
+          Toast.ok("成功导入 " + valid.length + " 门课程");
+        } catch (err) {
+          Toast.err("导入失败：" + err.message);
+        }
+      };
+      reader.onerror = function () { Toast.err("文件读取失败"); };
+      reader.readAsText(file);
+    }
+  };
+
+  /* --------------------------------------------------------------
+   * UI：事件绑定与交互
+   * -------------------------------------------------------------- */
+  var UI = {
+    init: function () {
+      var self = this;
+
+      document.getElementById("btn-add").addEventListener("click", function () {
+        self.handleAdd();
+      });
+      document.getElementById("in-time").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") self.handleAdd();
+      });
+
+      // 取消编辑
+      document.getElementById("btn-cancel-edit").addEventListener("click", function () {
+        self.exitEditMode();
+      });
+
+      document.getElementById("btn-batch").addEventListener("click", function () {
+        self.handleBatch();
+      });
+
+      document.getElementById("in-search").addEventListener("input", function (e) {
+        Renderer.filterKeyword = e.target.value;
+        Renderer.renderList();
+      });
+
+      document.getElementById("btn-export").addEventListener("click", function () { IO.exportJSON(); });
+      document.getElementById("btn-import").addEventListener("click", function () {
+        document.getElementById("json-file").click();
+      });
+      document.getElementById("json-file").addEventListener("change", function (e) {
+        if (e.target.files && e.target.files[0]) {
+          IO.importJSON(e.target.files[0]);
+          e.target.value = "";
+        }
+      });
+      document.getElementById("btn-clear").addEventListener("click", function () {
+        if (CourseManager.courses.length === 0) { Toast.info("课程列表已是空的"); return; }
+        if (confirm("确定要清空所有课程吗？此操作不可撤销。")) {
+          CourseManager.clear();
+          self.exitEditMode();
+          Renderer.renderAll();
+          Toast.ok("已清空所有课程");
+        }
+      });
+
+      // 课表方块点击 → 编辑
+      document.getElementById("timetable").addEventListener("click", function (e) {
+        var block = e.target.closest(".course-block");
+        if (!block) return;
+        var courseId = block.dataset.courseId;
+        if (!courseId) return;
+        for (var i = 0; i < CourseManager.courses.length; i++) {
+          if (CourseManager.courses[i].id === courseId) {
+            self.enterEditMode(CourseManager.courses[i]);
+            break;
+          }
+        }
+      });
+
+      this.bindRipple();
+    },
+
+    enterEditMode: function (course) {
+      Renderer.editingId = course.id;
+      document.getElementById("add-form-icon").textContent = "✎";
+      document.getElementById("add-form-title").textContent = "编辑课程";
+      document.getElementById("btn-add").textContent = "💾 保存修改";
+      document.getElementById("btn-cancel-edit").style.display = "block";
+      document.getElementById("in-name").value = course.name;
+      document.getElementById("in-cat").value = course.category;
+      document.getElementById("in-time").value = TimeParser.format(course);
+      document.getElementById("in-name").focus();
+    },
+
+    exitEditMode: function () {
+      Renderer.editingId = null;
+      document.getElementById("add-form-icon").textContent = "➕";
+      document.getElementById("add-form-title").textContent = "添加课程";
+      document.getElementById("btn-add").textContent = "添加课程";
+      document.getElementById("btn-cancel-edit").style.display = "none";
+      document.getElementById("in-name").value = "";
+      document.getElementById("in-cat").value = "";
+      document.getElementById("in-time").value = "";
+    },
+
+    handleAdd: function () {
+      var name = document.getElementById("in-name").value.trim();
+      var cat = document.getElementById("in-cat").value.trim();
+      var timeStr = document.getElementById("in-time").value.trim();
+
+      var t = TimeParser.parse(timeStr);
+      var self = this;
+
+      if (!name) { Toast.err("请输入课程名称"); return; }
+      if (!timeStr) { Toast.err("请输入课程时间"); return; }
+      if (!t) { Toast.err("时间格式无法识别，例如：周三7-8"); return; }
+
+      if (Renderer.editingId) {
+        // 编辑模式
+        CourseManager.update(Renderer.editingId, {
+          name: name, category: cat || "其它", day: t.day, start: t.start, end: t.end
+        });
+        self.exitEditMode();
+        Renderer.renderAll();
+        Toast.ok("已更新：" + name);
+      } else {
+        // 新增模式
+        CourseManager.add({ name: name, category: cat || "其它", day: t.day, start: t.start, end: t.end });
+        Renderer.renderAll();
+        Toast.ok("已添加：" + name);
+
+        document.getElementById("in-name").value = "";
+        document.getElementById("in-time").value = "";
+        document.getElementById("in-name").focus();
+      }
+    },
+
+    handleBatch: function () {
+      var text = document.getElementById("in-batch").value;
+      if (!text.trim()) { Toast.err("请先粘贴要导入的课程文本"); return; }
+      var res = BatchParser.parse(text);
+      if (res.list.length === 0) {
+        Toast.err("未能解析出任何课程，请检查格式");
+        return;
+      }
+      CourseManager.addMany(res.list);
+      Renderer.renderAll();
+      document.getElementById("in-batch").value = "";
+
+      if (res.errors.length > 0) {
+        Toast.ok("导入 " + res.list.length + " 门；" + res.errors.length + " 段未识别");
+        console.warn("未识别内容：", res.errors);
+      } else {
+        Toast.ok("成功导入 " + res.list.length + " 门课程");
+      }
+    },
+
+    bindRipple: function () {
+      document.querySelectorAll(".btn").forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          var circle = document.createElement("span");
+          var d = Math.max(btn.clientWidth, btn.clientHeight);
+          var rect = btn.getBoundingClientRect();
+          circle.style.width = circle.style.height = d + "px";
+          circle.style.left = (e.clientX - rect.left - d / 2) + "px";
+          circle.style.top = (e.clientY - rect.top - d / 2) + "px";
+          circle.className = "ripple";
+          var old = btn.querySelector(".ripple");
+          if (old) old.remove();
+          btn.appendChild(circle);
+          setTimeout(function () { circle.remove(); }, 600);
+        });
+      });
+    }
+  };
+
+  function boot() {
+    CourseManager.init();
+    Renderer.renderAll();
+    UI.init();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
